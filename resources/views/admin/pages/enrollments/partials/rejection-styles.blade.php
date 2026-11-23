@@ -38,4 +38,27 @@
     [data-theme-mode="dark"] .rj-basis__date, [data-bs-theme="dark"] .rj-basis__date,
     [data-theme-mode="dark"] .rj-ended, [data-bs-theme="dark"] .rj-ended { color: #fca5a5; }
     [data-theme-mode="dark"] .rj-basis--none .rj-basis__date, [data-bs-theme="dark"] .rj-basis--none .rj-basis__date { color: #94a3b8; }
+
+    /* تاريخ الطالب / تاريخ الصف في جدول صفوف الطالب */
+    .cls-date { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; font-size: .85rem; }
+    .cls-date i { opacity: .6; }
+    .cls-date--ended { color: #dc3545; }
+    .cls-date-pill { display: inline-block; font-size: .68rem; font-weight: 600; padding: .1rem .45rem; border-radius: 999px; margin-inline-start: .3rem; vertical-align: middle; }
+    .cls-date-pill--ended { background: rgba(220, 53, 69, .12); color: #dc3545; }
+    .cls-date-pill--applied { background: rgba(16, 185, 129, .14); color: #047857; }
+    [data-theme-mode="dark"] .cls-date--ended, [data-bs-theme="dark"] .cls-date--ended,
+    [data-theme-mode="dark"] .cls-date-pill--ended, [data-bs-theme="dark"] .cls-date-pill--ended { color: #fca5a5; }
+    [data-theme-mode="dark"] .cls-date-pill--applied, [data-bs-theme="dark"] .cls-date-pill--applied { color: #6ee7b7; }
+
+    /* الإيقاف القادم */
+    .next-stop { display: flex; flex-direction: column; gap: .3rem; }
+    .next-stop__date { font-weight: 700; font-size: .88rem; }
+    .next-stop__date small { font-weight: 500; font-size: .72rem; color: var(--up-muted, #64748b); margin-inline-start: .35rem; }
+    .next-stop--soon .next-stop__date { color: #d97706; }
+    .next-stop__scope { display: inline-flex; align-items: center; gap: .3rem; font-size: .72rem; font-weight: 600; padding: .15rem .5rem; border-radius: 999px; width: fit-content; }
+    .next-stop__scope--student { background: rgba(59, 130, 246, .13); color: #1d4ed8; }
+    .next-stop__scope--class { background: rgba(245, 158, 11, .14); color: #b45309; }
+    [data-theme-mode="dark"] .next-stop__scope--student, [data-bs-theme="dark"] .next-stop__scope--student { color: #93c5fd; }
+    [data-theme-mode="dark"] .next-stop__scope--class, [data-bs-theme="dark"] .next-stop__scope--class,
+    [data-theme-mode="dark"] .next-stop--soon .next-stop__date, [data-bs-theme="dark"] .next-stop--soon .next-stop__date { color: #fcd34d; }
 </style>

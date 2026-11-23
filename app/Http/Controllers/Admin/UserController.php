@@ -827,7 +827,24 @@ class UserController extends Controller
             }
         }
 
-        return view('admin.pages.users.profile', compact('user', 'classesForAssign', 'classSubscriptionMap'));
+        // تاريخ الطالب الفردي لكل صف (بما فيه الاشتراكات الملغاة) لعرضه بجانب تاريخ الصف.
+        // الأولوية للاشتراك الفعّال، ثم آخر اشتراك أُلغي.
+        $studentClassDates = Purchase::query()
+            ->where('user_id', $user->id)
+            ->where('purchasable_type', SchoolClass::class)
+            ->completed()
+            ->whereNotNull('expires_at')
+            ->get(['id', 'purchasable_id', 'expires_at', 'access_revoked_at'])
+            ->groupBy('purchasable_id')
+            ->map(fn ($purchases) => $purchases
+                ->sortBy([
+                    fn ($a, $b) => ($a->access_revoked_at !== null) <=> ($b->access_revoked_at !== null),
+                    fn ($a, $b) => ($b->access_revoked_at?->timestamp ?? 0) <=> ($a->access_revoked_at?->timestamp ?? 0),
+                ])
+                ->first())
+            ->all();
+
+        return view('admin.pages.users.profile', compact('user', 'classesForAssign', 'classSubscriptionMap', 'studentClassDates'));
     }
 
     /**

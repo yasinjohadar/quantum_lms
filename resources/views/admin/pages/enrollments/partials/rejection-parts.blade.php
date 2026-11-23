@@ -26,6 +26,13 @@
             <span class="rj-basis" title="التاريخ الذي انتهى فتم الإيقاف بناءً عليه">
                 <span class="rj-basis__date"><i class="bi bi-calendar2-x"></i>{{ $ce->rejection_expired_on->format('Y-m-d') }}</span>
                 <span class="rj-basis__src">{{ $ce->rejection_basis_label }}</span>
+                @if ($ce->rejection_reason === \App\Models\ClassEnrollment::REJECTION_STUDENT_EXPIRED)
+                    {{-- مقارنة مع تاريخ الصف الحالي حتى يتضح أن تاريخ الطالب هو سبب الإيقاف وليس الصف --}}
+                    <span class="rj-basis__src">
+                        تاريخ الصف الحالي:
+                        <strong dir="ltr">{{ $ce->schoolClass?->subscription_ends_at?->format('Y-m-d') ?? 'بدون تاريخ' }}</strong>
+                    </span>
+                @endif
             </span>
         @else
             <span class="rj-basis rj-basis--none">

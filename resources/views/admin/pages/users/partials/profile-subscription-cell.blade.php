@@ -21,7 +21,7 @@
                title="{{ $hasDate ? 'تعديل تاريخ الانتهاء' : 'تعيين تاريخ الانتهاء' }}">
         <span class="user-sub-status user-edit-sub-row__status" aria-live="polite"></span>
         @unless ($hasDate)
-            <small class="text-muted d-block mt-1"><i class="bi bi-infinity me-1"></i>بدون تاريخ انتهاء — اختر تاريخاً لتحديده</small>
+            <small class="text-muted d-block mt-1"><i class="bi bi-info-circle me-1"></i>لا يوجد تاريخ فردي — يتبع تاريخ الصف. اختر تاريخاً لتعيينه</small>
         @endunless
     @elseif ($subscription['expires_at'] ?? null)
         <span class="user-sub-readonly {{ $isExpired ? 'user-sub-readonly--expired' : '' }}">

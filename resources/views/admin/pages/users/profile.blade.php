@@ -22,6 +22,7 @@
             : collect();
         $initial = mb_strtoupper(mb_substr(trim($user->name), 0, 1));
         $classSubscriptionMap = $classSubscriptionMap ?? [];
+        $studentClassDates = $studentClassDates ?? [];
         $approvedClassCount = $classRows->where('status', 'approved')->count();
         $activeSubjectCount = $enrollmentRows->where('status', 'active')->count();
     @endphp
@@ -173,7 +174,7 @@
                             <div class="user-profile-panel__head">
                                 <div>
                                     <h6><i class="bi bi-mortarboard me-2 text-primary"></i>الصفوف الدراسية</h6>
-                                    <small>انضمامات الصف مع تاريخ نهاية الاشتراك</small>
+                                    <small>إذا كان للطالب تاريخ فردي فهو الذي يُطبَّق عليه، وإلا يُطبَّق تاريخ الصف</small>
                                 </div>
                                 @can('enrollment-create')
                                     @if ($classesForAssign->isNotEmpty())
@@ -197,7 +198,9 @@
                                                 <th>الصف</th>
                                                 <th>المرحلة</th>
                                                 <th>الحالة</th>
-                                                <th>نهاية الاشتراك</th>
+                                                <th>تاريخ الطالب <small class="d-block fw-normal text-muted">فردي</small></th>
+                                                <th>تاريخ الصف <small class="d-block fw-normal text-muted">لكل الطلاب</small></th>
+                                                <th>الإيقاف القادم <small class="d-block fw-normal text-muted">متى ولمن</small></th>
                                                 <th class="text-end">إجراءات</th>
                                             </tr>
                                         </thead>
@@ -220,25 +223,103 @@
                                                         ? $classSubscriptionMap[$ce->class_id]
                                                         : null;
                                                 @endphp
-                                                @php $isRejected = $ce->status === 'rejected'; @endphp
+                                                @php
+                                                    $isRejected = $ce->status === 'rejected';
+                                                    $classEnd = $ce->schoolClass?->subscription_ends_at;
+                                                    $studentEnd = ($studentClassDates[$ce->class_id] ?? null)?->expires_at;
+                                                    if ($isRejected && $ce->rejection_reason === \App\Models\ClassEnrollment::REJECTION_STUDENT_EXPIRED && $ce->rejection_expired_on) {
+                                                        $studentEnd = $ce->rejection_expired_on;
+                                                    }
+                                                    // أي التاريخين يتحكم فعلياً بالوصول: الفردي إن وُجد، وإلا تاريخ الصف
+                                                    $applied = match (true) {
+                                                        $isRejected => match ($ce->rejection_reason) {
+                                                            \App\Models\ClassEnrollment::REJECTION_STUDENT_EXPIRED => 'student',
+                                                            \App\Models\ClassEnrollment::REJECTION_CLASS_EXPIRED => 'class',
+                                                            default => null,
+                                                        },
+                                                        $ce->status === 'approved' => $studentEnd ? 'student' : ($classEnd ? 'class' : null),
+                                                        default => null,
+                                                    };
+                                                    // الإيقاف القادم = تاريخ الطالب الفردي إن وُجد (يتجاوز الصف في الحالتين)، وإلا تاريخ الصف
+                                                    $nextStop = $ce->status === 'approved' ? ($studentEnd ?? $classEnd) : null;
+                                                    $nextStopDays = $nextStop ? (int) now()->startOfDay()->diffInDays($nextStop->copy()->startOfDay(), false) : null;
+                                                    // خانة الطالب: لا نعرض تاريخ الصف داخل حقل الطالب، حتى لا يختلط التاريخان
+                                                    $studentSubscription = $subscription && ($subscription['source'] ?? null) === 'class'
+                                                        ? array_merge($subscription, ['expires_at' => null, 'expires_at_input' => '', 'source' => 'enrollment'])
+                                                        : $subscription;
+                                                @endphp
                                                 <tr class="{{ $isRejected ? 'rj-main-row' : '' }}">
                                                     <td><span class="class-name">{{ $ce->schoolClass?->name ?? '—' }}</span></td>
                                                     <td><span class="stage-name">{{ $ce->schoolClass?->stage?->name ?? '—' }}</span></td>
                                                     <td>
                                                         <span class="user-profile-status {{ $statusClass }}">{{ $statusLabel }}</span>
                                                     </td>
+                                                    {{-- تاريخ الطالب الفردي --}}
                                                     <td>
-                                                        @if ($ce->status === 'approved' && $subscription)
+                                                        @if ($ce->status === 'approved' && $studentSubscription)
                                                             @include('admin.pages.users.partials.profile-subscription-cell', [
                                                                 'user' => $user,
-                                                                'subscription' => $subscription,
+                                                                'subscription' => $studentSubscription,
                                                             ])
-                                                        @elseif ($isRejected && $ce->rejection_expired_on)
-                                                            <span class="rj-ended" title="{{ $ce->rejection_basis_label }}">
-                                                                <i class="bi bi-calendar2-x"></i> انتهى <span>{{ $ce->rejection_expired_on->format('Y-m-d') }}</span>
+                                                        @elseif ($studentEnd)
+                                                            <span class="cls-date {{ $studentEnd->isPast() ? 'cls-date--ended' : '' }}">
+                                                                <i class="bi bi-person"></i><span dir="ltr">{{ $studentEnd->format('Y-m-d') }}</span>
                                                             </span>
+                                                            @if ($studentEnd->isPast())
+                                                                <span class="cls-date-pill cls-date-pill--ended">منتهٍ</span>
+                                                            @endif
                                                         @else
+                                                            <span class="text-muted small">لا يوجد تاريخ فردي</span>
+                                                        @endif
+                                                        @if ($applied === 'student')
+                                                            <span class="cls-date-pill cls-date-pill--applied" title="هذا التاريخ هو الذي يتحكم بوصول الطالب">المُطبَّق</span>
+                                                        @endif
+                                                    </td>
+                                                    {{-- تاريخ الصف (لكل الطلاب) --}}
+                                                    <td>
+                                                        @if ($classEnd)
+                                                            <span class="cls-date {{ $classEnd->isPast() ? 'cls-date--ended' : '' }}">
+                                                                <i class="bi bi-building"></i><span dir="ltr">{{ $classEnd->format('Y-m-d') }}</span>
+                                                            </span>
+                                                            @if ($classEnd->isPast())
+                                                                <span class="cls-date-pill cls-date-pill--ended">منتهٍ</span>
+                                                            @endif
+                                                        @else
+                                                            <span class="text-muted small">بدون تاريخ نهاية</span>
+                                                        @endif
+                                                        @if ($applied === 'class')
+                                                            <span class="cls-date-pill cls-date-pill--applied" title="هذا التاريخ هو الذي يتحكم بوصول الطالب">المُطبَّق</span>
+                                                        @endif
+                                                    </td>
+                                                    {{-- الإيقاف القادم: متى، وهل يخص الطالب وحده أم كل طلاب الصف --}}
+                                                    <td>
+                                                        @if ($isRejected)
+                                                            <span class="text-danger small fw-semibold"><i class="bi bi-pause-circle me-1"></i>موقوف حالياً</span>
+                                                        @elseif ($ce->status !== 'approved')
                                                             <span class="text-muted small">—</span>
+                                                        @elseif (! $nextStop)
+                                                            <span class="text-muted small"><i class="bi bi-infinity me-1"></i>لا يوجد إيقاف مجدول</span>
+                                                        @else
+                                                            <div class="next-stop {{ $nextStopDays <= 14 ? 'next-stop--soon' : '' }}">
+                                                                <div class="next-stop__date">
+                                                                    <span dir="ltr">{{ $nextStop->format('Y-m-d') }}</span>
+                                                                    <small>
+                                                                        @if ($nextStopDays > 0) بعد {{ $nextStopDays }} يوم
+                                                                        @elseif ($nextStopDays === 0) اليوم
+                                                                        @else متأخر — خلال ساعة
+                                                                        @endif
+                                                                    </small>
+                                                                </div>
+                                                                @if ($applied === 'student')
+                                                                    <span class="next-stop__scope next-stop__scope--student">
+                                                                        <i class="bi bi-person"></i> لهذا الطالب فقط (تاريخه الفردي)
+                                                                    </span>
+                                                                @else
+                                                                    <span class="next-stop__scope next-stop__scope--class">
+                                                                        <i class="bi bi-people"></i> لكل طلاب «{{ $ce->schoolClass?->name }}» (تاريخ الصف)
+                                                                    </span>
+                                                                @endif
+                                                            </div>
                                                         @endif
                                                     </td>
                                                     <td class="text-end">
@@ -264,7 +345,7 @@
                                                 @if ($isRejected)
                                                     {{-- تفاصيل الإيقاف: السبب، التاريخ الذي بُني عليه، وقت التنفيذ، ومن نفّذه --}}
                                                     <tr class="rj-strip-row">
-                                                        <td colspan="5">
+                                                        <td colspan="7">
                                                             <div class="rj-strip">
                                                                 <div class="rj-strip__item">
                                                                     <span class="rj-strip__label">سبب الإيقاف</span>

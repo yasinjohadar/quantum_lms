@@ -102,9 +102,17 @@ class ClassEnrollment extends Model
         $at = $this->rejected_at?->format('Y-m-d H:i') ?? '(وقت غير مسجّل)';
         $className = $this->schoolClass?->name ?? 'الصف';
 
+        $classEnd = $this->schoolClass?->subscription_ends_at;
+        $classNote = '';
+        if ($this->rejection_reason === self::REJECTION_STUDENT_EXPIRED) {
+            $classNote = $classEnd
+                ? " (تاريخ الصف نفسه {$classEnd->format('Y-m-d')}، لكن الطالب كان له تاريخ فردي أقصر منه وهو الذي يُطبَّق عليه)"
+                : ' (الصف نفسه بدون تاريخ نهاية، لكن الطالب كان له تاريخ فردي)';
+        }
+
         return match ($this->rejection_reason) {
             self::REJECTION_CLASS_EXPIRED => "انتهى اشتراك «{$className}» بتاريخ {$expired}، فأوقف النظام انضمام الطالب تلقائياً في {$at}.",
-            self::REJECTION_STUDENT_EXPIRED => "انتهى تاريخ اشتراك الطالب الفردي في «{$className}» بتاريخ {$expired}، فأوقف النظام انضمامه تلقائياً في {$at}.",
+            self::REJECTION_STUDENT_EXPIRED => "انتهى تاريخ اشتراك الطالب الفردي في «{$className}» بتاريخ {$expired}{$classNote}، فأوقف النظام انضمامه تلقائياً في {$at}.",
             self::REJECTION_ADMIN => "رفض {$this->rejected_by_label} الانضمام يدوياً في {$at}.",
             default => 'لا تتوفر معلومات كافية عن سبب هذا الرفض (سجل قديم قبل تفعيل التتبع).',
         };
