@@ -43,6 +43,9 @@ class RejectedClassEnrollmentController extends Controller
                     ->orWhere('phone', 'like', "%{$search}%");
             });
         }
+        if ($request->filled('user_id')) {
+            $query->where('user_id', $request->integer('user_id'));
+        }
         if ($request->filled('class_id')) {
             $query->where('class_id', $request->integer('class_id'));
         }

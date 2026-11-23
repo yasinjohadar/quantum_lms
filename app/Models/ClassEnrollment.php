@@ -81,6 +81,35 @@ class ClassEnrollment extends Model
         return $this->belongsTo(User::class, 'rejected_by');
     }
 
+    /**
+     * مصدر التاريخ الذي بُني عليه الإيقاف
+     */
+    public function getRejectionBasisLabelAttribute(): ?string
+    {
+        return match ($this->rejection_reason) {
+            self::REJECTION_CLASS_EXPIRED => 'نهاية اشتراك الصف',
+            self::REJECTION_STUDENT_EXPIRED => 'نهاية اشتراك الطالب (تاريخ فردي)',
+            default => null,
+        };
+    }
+
+    /**
+     * جملة واحدة تشرح ما حدث: أي تاريخ انتهى، ومتى نُفّذ الإيقاف، ومن نفّذه.
+     */
+    public function getRejectionExplanationAttribute(): string
+    {
+        $expired = $this->rejection_expired_on?->format('Y-m-d') ?? '(غير مسجّل)';
+        $at = $this->rejected_at?->format('Y-m-d H:i') ?? '(وقت غير مسجّل)';
+        $className = $this->schoolClass?->name ?? 'الصف';
+
+        return match ($this->rejection_reason) {
+            self::REJECTION_CLASS_EXPIRED => "انتهى اشتراك «{$className}» بتاريخ {$expired}، فأوقف النظام انضمام الطالب تلقائياً في {$at}.",
+            self::REJECTION_STUDENT_EXPIRED => "انتهى تاريخ اشتراك الطالب الفردي في «{$className}» بتاريخ {$expired}، فأوقف النظام انضمامه تلقائياً في {$at}.",
+            self::REJECTION_ADMIN => "رفض {$this->rejected_by_label} الانضمام يدوياً في {$at}.",
+            default => 'لا تتوفر معلومات كافية عن سبب هذا الرفض (سجل قديم قبل تفعيل التتبع).',
+        };
+    }
+
     public function getRejectedByLabelAttribute(): string
     {
         if ($this->rejected_by) {

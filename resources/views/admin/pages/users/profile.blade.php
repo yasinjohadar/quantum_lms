@@ -6,6 +6,7 @@
 
 @push('styles')
     @include('admin.pages.users.partials.users-profile-styles')
+    @include('admin.pages.enrollments.partials.rejection-styles')
     @include('admin.pages.users.partials.user-subscription-shared-styles')
 @endpush
 
@@ -219,24 +220,12 @@
                                                         ? $classSubscriptionMap[$ce->class_id]
                                                         : null;
                                                 @endphp
-                                                <tr>
+                                                @php $isRejected = $ce->status === 'rejected'; @endphp
+                                                <tr class="{{ $isRejected ? 'rj-main-row' : '' }}">
                                                     <td><span class="class-name">{{ $ce->schoolClass?->name ?? '—' }}</span></td>
                                                     <td><span class="stage-name">{{ $ce->schoolClass?->stage?->name ?? '—' }}</span></td>
                                                     <td>
                                                         <span class="user-profile-status {{ $statusClass }}">{{ $statusLabel }}</span>
-                                                        @if ($ce->status === 'rejected')
-                                                            <div class="user-profile-rejection small mt-1">
-                                                                <div class="text-danger">
-                                                                    <i class="bi bi-info-circle me-1"></i>{{ $ce->rejection_reason_label ?? 'سبب غير محدد' }}
-                                                                </div>
-                                                                <div class="text-muted" dir="ltr" style="text-align: start">
-                                                                    {{ $ce->rejected_at ? $ce->rejected_at->format('Y-m-d H:i') : '—' }}
-                                                                </div>
-                                                                <div class="text-muted">
-                                                                    <i class="bi bi-person-badge me-1"></i>بواسطة: {{ $ce->rejected_by_label }}
-                                                                </div>
-                                                            </div>
-                                                        @endif
                                                     </td>
                                                     <td>
                                                         @if ($ce->status === 'approved' && $subscription)
@@ -244,31 +233,62 @@
                                                                 'user' => $user,
                                                                 'subscription' => $subscription,
                                                             ])
-                                                        @elseif ($ce->status === 'rejected' && $ce->rejection_expired_on)
-                                                            <div class="small">
-                                                                <span class="text-danger">انتهى في</span>
-                                                                <span dir="ltr">{{ $ce->rejection_expired_on->format('Y-m-d') }}</span>
-                                                                <div class="text-muted">
-                                                                    {{ $ce->rejection_reason === \App\Models\ClassEnrollment::REJECTION_CLASS_EXPIRED ? '(تاريخ الصف)' : '(تاريخ الطالب)' }}
-                                                                </div>
-                                                            </div>
+                                                        @elseif ($isRejected && $ce->rejection_expired_on)
+                                                            <span class="rj-ended" title="{{ $ce->rejection_basis_label }}">
+                                                                <i class="bi bi-calendar2-x"></i> انتهى <span>{{ $ce->rejection_expired_on->format('Y-m-d') }}</span>
+                                                            </span>
                                                         @else
                                                             <span class="text-muted small">—</span>
                                                         @endif
                                                     </td>
                                                     <td class="text-end">
-                                                        @can('user-edit')
-                                                            @if ($ce->status === 'approved')
+                                                        @if ($ce->status === 'approved')
+                                                            @can('user-edit')
                                                                 <button type="button"
                                                                         class="btn btn-sm btn-outline-danger btn-detach-class"
                                                                         data-class-id="{{ $ce->class_id }}"
                                                                         data-class-name="{{ $ce->schoolClass?->name ?? '' }}">
                                                                     <i class="bi bi-x-lg"></i> فصل
                                                                 </button>
-                                                            @endif
-                                                        @endcan
+                                                            @endcan
+                                                        @elseif ($isRejected)
+                                                            @can('enrollment-create')
+                                                                <a href="{{ route('admin.enrollments.class-rejected', ['user_id' => $user->id]) }}"
+                                                                   class="btn btn-sm btn-outline-success">
+                                                                    <i class="bi bi-link-45deg"></i> إعادة ربط
+                                                                </a>
+                                                            @endcan
+                                                        @endif
                                                     </td>
                                                 </tr>
+                                                @if ($isRejected)
+                                                    {{-- تفاصيل الإيقاف: السبب، التاريخ الذي بُني عليه، وقت التنفيذ، ومن نفّذه --}}
+                                                    <tr class="rj-strip-row">
+                                                        <td colspan="5">
+                                                            <div class="rj-strip">
+                                                                <div class="rj-strip__item">
+                                                                    <span class="rj-strip__label">سبب الإيقاف</span>
+                                                                    @include('admin.pages.enrollments.partials.rejection-parts', ['ce' => $ce, 'part' => 'reason'])
+                                                                </div>
+                                                                <div class="rj-strip__item">
+                                                                    <span class="rj-strip__label">التاريخ الذي تم الإيقاف بناءً عليه</span>
+                                                                    @include('admin.pages.enrollments.partials.rejection-parts', ['ce' => $ce, 'part' => 'basis'])
+                                                                </div>
+                                                                <div class="rj-strip__item">
+                                                                    <span class="rj-strip__label">وقت تنفيذ الإيقاف</span>
+                                                                    @include('admin.pages.enrollments.partials.rejection-parts', ['ce' => $ce, 'part' => 'when'])
+                                                                </div>
+                                                                <div class="rj-strip__item">
+                                                                    <span class="rj-strip__label">بواسطة</span>
+                                                                    @include('admin.pages.enrollments.partials.rejection-parts', ['ce' => $ce, 'part' => 'by'])
+                                                                </div>
+                                                                <div class="rj-strip__explain">
+                                                                    <i class="bi bi-info-circle"></i>{{ $ce->rejection_explanation }}
+                                                                </div>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                @endif
                                             @endforeach
                                         </tbody>
                                     </table>

@@ -6,18 +6,13 @@
 
 @push('styles')
     @include('admin.pages.enrollments.partials.enrollments-index-styles')
+    @include('admin.pages.enrollments.partials.rejection-styles')
     <style>
-        .rejected-reason { display: inline-flex; align-items: center; gap: .35rem; font-size: .78rem; font-weight: 600; padding: .2rem .6rem; border-radius: 999px; white-space: nowrap; }
-        .rejected-reason--class_subscription_expired { background: rgba(245, 158, 11, .14); color: #b45309; }
-        .rejected-reason--student_subscription_expired { background: rgba(59, 130, 246, .14); color: #1d4ed8; }
-        .rejected-reason--admin_rejected { background: rgba(220, 53, 69, .12); color: #dc3545; }
-        .rejected-reason--unknown, .rejected-reason--none { background: rgba(100, 116, 139, .15); color: #64748b; }
-        [data-theme-mode="dark"] .rejected-reason--class_subscription_expired, [data-bs-theme="dark"] .rejected-reason--class_subscription_expired { color: #fcd34d; }
-        [data-theme-mode="dark"] .rejected-reason--student_subscription_expired, [data-bs-theme="dark"] .rejected-reason--student_subscription_expired { color: #93c5fd; }
-        [data-theme-mode="dark"] .rejected-reason--admin_rejected, [data-bs-theme="dark"] .rejected-reason--admin_rejected { color: #fca5a5; }
         .rejected-stat-link { text-decoration: none; color: inherit; display: block; }
         .rejected-stat-link.is-active .enrollments-stat-card { outline: 2px solid var(--primary-color, #3b82f6); }
         .rejected-current-classes .badge { font-weight: 500; }
+        .rj-explain { max-width: 280px; font-size: .74rem; color: var(--bs-secondary-color, #64748b); margin-top: .35rem; line-height: 1.45; white-space: normal; }
+        .rj-head-hint { display: block; font-weight: 400; font-size: .7rem; opacity: .75; }
     </style>
 @endpush
 
@@ -102,7 +97,16 @@
                 </div>
             </div>
             <div class="enrollments-index-card__body">
+                @if (request()->filled('user_id'))
+                    <div class="alert alert-info py-2 small d-flex align-items-center justify-content-between">
+                        <span><i class="bi bi-person me-1"></i> عرض انضمامات طالب واحد فقط</span>
+                        <a href="{{ request()->fullUrlWithQuery(['user_id' => null, 'page' => null]) }}" class="btn btn-sm btn-outline-secondary">عرض الكل</a>
+                    </div>
+                @endif
                 <form method="GET" action="{{ route('admin.enrollments.class-rejected') }}" class="enrollments-index-filters">
+                    @if (request()->filled('user_id'))
+                        <input type="hidden" name="user_id" value="{{ request('user_id') }}">
+                    @endif
                     <div class="row g-3 align-items-end">
                         <div class="col-12 col-md-6 col-lg-3">
                             <label class="form-label">بحث</label>
@@ -183,10 +187,10 @@
                                     @endif
                                     <th>الطالب</th>
                                     <th>الصف</th>
-                                    <th>سبب الرفض</th>
-                                    <th>وقت الرفض</th>
-                                    <th>التاريخ المنتهي</th>
-                                    <th>تم الرفض بواسطة</th>
+                                    <th>سبب الإيقاف</th>
+                                    <th>التاريخ الذي تم الإيقاف بناءً عليه <span class="rj-head-hint">التاريخ الذي انتهى</span></th>
+                                    <th>وقت تنفيذ الإيقاف</th>
+                                    <th>بواسطة</th>
                                     <th class="d-none d-xl-table-cell">صفوفه المعتمدة حالياً</th>
                                     @if ($canRelink)
                                         <th style="min-width: 120px;">إجراءات</th>
@@ -196,7 +200,6 @@
                                 <tbody>
                                 @foreach ($rejections as $row)
                                     @php
-                                        $reasonKey = $row->rejection_reason ?? 'none';
                                         $currentClasses = ($approvedByUser[$row->user_id] ?? collect());
                                         $initial = mb_strtoupper(mb_substr(trim($row->user->name), 0, 1));
                                     @endphp
@@ -222,43 +225,15 @@
                                             @endif
                                         </td>
                                         <td>
-                                            <span class="rejected-reason rejected-reason--{{ $reasonKey }}">
-                                                <i class="bi {{ $reasonIcons[$reasonKey] ?? 'bi-question-circle' }}"></i>
-                                                {{ $row->rejection_reason_label ?? 'بدون سبب مسجّل' }}
-                                            </span>
+                                            @include('admin.pages.enrollments.partials.rejection-parts', ['ce' => $row, 'part' => 'reason'])
                                             @if ($row->notes)
                                                 <i class="bi bi-chat-left-text text-muted ms-1" data-bs-toggle="tooltip" title="{{ \Illuminate\Support\Str::limit($row->notes, 300) }}"></i>
                                             @endif
+                                            <div class="rj-explain">{{ $row->rejection_explanation }}</div>
                                         </td>
-                                        <td>
-                                            @if ($row->rejected_at)
-                                                <div class="ui-date-cell">
-                                                    {{ $row->rejected_at->format('Y-m-d') }}
-                                                    <small>{{ $row->rejected_at->format('H:i') }}</small>
-                                                </div>
-                                            @else
-                                                <span class="text-muted">—</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @if ($row->rejection_expired_on)
-                                                <div class="small">
-                                                    <span dir="ltr">{{ $row->rejection_expired_on->format('Y-m-d') }}</span>
-                                                    <div class="text-muted">
-                                                        {{ $row->rejection_reason === \App\Models\ClassEnrollment::REJECTION_CLASS_EXPIRED ? 'تاريخ الصف' : 'تاريخ الطالب' }}
-                                                    </div>
-                                                </div>
-                                            @else
-                                                <span class="text-muted">—</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @if ($row->rejected_by)
-                                                <i class="bi bi-person-badge text-primary me-1"></i>{{ $row->rejected_by_label }}
-                                            @else
-                                                <span class="text-muted"><i class="bi bi-cpu me-1"></i>{{ $row->rejected_by_label }}</span>
-                                            @endif
-                                        </td>
+                                        <td>@include('admin.pages.enrollments.partials.rejection-parts', ['ce' => $row, 'part' => 'basis'])</td>
+                                        <td>@include('admin.pages.enrollments.partials.rejection-parts', ['ce' => $row, 'part' => 'when'])</td>
+                                        <td>@include('admin.pages.enrollments.partials.rejection-parts', ['ce' => $row, 'part' => 'by'])</td>
                                         <td class="d-none d-xl-table-cell rejected-current-classes">
                                             @forelse ($currentClasses as $ce)
                                                 <span class="badge bg-success-transparent text-success">{{ $ce->schoolClass?->name }}</span>
