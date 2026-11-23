@@ -451,7 +451,9 @@ class PurchaseService
                 $class = $purchase->purchasable->schoolClass;
             }
 
-            if ($class?->subscription_ends_at) {
+            // نقصّ التاريخ إلى نهاية الصف فقط إذا كانت في المستقبل؛
+            // القصّ إلى تاريخ ماضٍ كان يجعل الطالب المعتمد للتو يُرفض خلال ساعة
+            if ($class?->subscription_ends_at && $class->subscription_ends_at->isFuture()) {
                 $resolvedExpiresAt = $resolvedExpiresAt->min($class->subscription_ends_at);
             }
 
@@ -595,6 +597,9 @@ class PurchaseService
                 if ($classEnrollment) {
                     $classEnrollment->update([
                         'status' => 'rejected',
+                        'rejected_at' => now(),
+                        'rejection_reason' => \App\Models\ClassEnrollment::REJECTION_STUDENT_EXPIRED,
+                        'rejection_expired_on' => $purchase->expires_at,
                         'notes' => trim(($classEnrollment->notes ? $classEnrollment->notes . ' | ' : '') . $revocationNote),
                     ]);
                 }

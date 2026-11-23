@@ -333,6 +333,14 @@ class ClassController extends Controller
 
             $class->update($data);
 
+            // عند تمديد صف منتهٍ: إعادة الطلاب الذين رفضتهم مهمة انتهاء الصف.
+            // يعمل أيضاً للصفوف التي مُدّدت سابقاً وبقي طلابها مرفوضين (الخدمة تتحقق من أن التاريخ في المستقبل)
+            $restoredCount = 0;
+            if ($class->subscription_revoked_at === null) {
+                $restoredCount = app(\App\Services\ClassSubscriptionExpirationService::class)
+                    ->restoreAfterExtension($class);
+            }
+
             // معالجة خصائص الصف (حذف القديمة وإعادة إنشائها من الطلب، حتى 10)
             ClassFeature::where('class_id', $class->id)->delete();
             if ($request->has('features')) {
@@ -378,8 +386,13 @@ class ClassController extends Controller
                 }
             }
 
+            $successMessage = 'تم تحديث الصف بنجاح';
+            if ($restoredCount > 0) {
+                $successMessage .= " وأعيد تفعيل {$restoredCount} طالب كانوا مرفوضين بسبب انتهاء اشتراك الصف";
+            }
+
             return redirect()->route('admin.classes.index')
-                ->with('success', 'تم تحديث الصف بنجاح');
+                ->with('success', $successMessage);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return redirect()->route('admin.classes.index')
                 ->with('error', 'الصف المطلوب غير موجود');

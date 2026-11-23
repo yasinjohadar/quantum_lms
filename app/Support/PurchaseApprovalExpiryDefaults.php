@@ -17,8 +17,10 @@ class PurchaseApprovalExpiryDefaults
 
         $fallback = now()->addMonths(3)->endOfDay();
 
-        if ($classEndsAt) {
-            $default = $classEndsAt->isPast() ? now()->endOfDay() : $classEndsAt;
+        // إذا كان الصف منتهياً، لا نقترح "اليوم" (كان الطالب يُرفض في نفس الليلة)،
+        // بل مدة افتراضية كاملة كتاريخ فردي للطالب
+        if ($classEndsAt && $classEndsAt->isFuture()) {
+            $default = $classEndsAt;
         } else {
             $default = $fallback;
         }

@@ -224,6 +224,16 @@
                                                     <td><span class="stage-name">{{ $ce->schoolClass?->stage?->name ?? '—' }}</span></td>
                                                     <td>
                                                         <span class="user-profile-status {{ $statusClass }}">{{ $statusLabel }}</span>
+                                                        @if ($ce->status === 'rejected')
+                                                            <div class="user-profile-rejection small mt-1">
+                                                                <div class="text-danger">
+                                                                    <i class="bi bi-info-circle me-1"></i>{{ $ce->rejection_reason_label ?? 'سبب غير محدد' }}
+                                                                </div>
+                                                                <div class="text-muted" dir="ltr" style="text-align: start">
+                                                                    {{ $ce->rejected_at ? $ce->rejected_at->format('Y-m-d H:i') : '—' }}
+                                                                </div>
+                                                            </div>
+                                                        @endif
                                                     </td>
                                                     <td>
                                                         @if ($ce->status === 'approved' && $subscription)
@@ -231,6 +241,14 @@
                                                                 'user' => $user,
                                                                 'subscription' => $subscription,
                                                             ])
+                                                        @elseif ($ce->status === 'rejected' && $ce->rejection_expired_on)
+                                                            <div class="small">
+                                                                <span class="text-danger">انتهى في</span>
+                                                                <span dir="ltr">{{ $ce->rejection_expired_on->format('Y-m-d') }}</span>
+                                                                <div class="text-muted">
+                                                                    {{ $ce->rejection_reason === \App\Models\ClassEnrollment::REJECTION_CLASS_EXPIRED ? '(تاريخ الصف)' : '(تاريخ الطالب)' }}
+                                                                </div>
+                                                            </div>
                                                         @else
                                                             <span class="text-muted small">—</span>
                                                         @endif

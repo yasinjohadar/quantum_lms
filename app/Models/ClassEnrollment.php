@@ -17,11 +17,65 @@ class ClassEnrollment extends Model
         'enrolled_at',
         'status',
         'notes',
+        'rejected_at',
+        'rejection_reason',
+        'rejection_expired_on',
     ];
 
     protected $casts = [
         'enrolled_at' => 'datetime',
+        'rejected_at' => 'datetime',
+        'rejection_expired_on' => 'datetime',
     ];
+
+    /** انتهى تاريخ نهاية اشتراك الصف (classes.subscription_ends_at) — مهمة classes:expire-subscriptions */
+    public const REJECTION_CLASS_EXPIRED = 'class_subscription_expired';
+
+    /** انتهى تاريخ الطالب الفردي (purchases.expires_at) — مهمة purchases:expire-access */
+    public const REJECTION_STUDENT_EXPIRED = 'student_subscription_expired';
+
+    /** رفض يدوي لطلب معلّق من الأدمن */
+    public const REJECTION_ADMIN = 'admin_rejected';
+
+    /** سجلات قديمة لا يمكن تحديد سببها */
+    public const REJECTION_UNKNOWN = 'unknown';
+
+    protected static function booted(): void
+    {
+        // مكان واحد يضمن تسجيل وقت الرفض ومسح بياناته عند إعادة القبول، أياً كان مسار التحديث
+        static::saving(function (ClassEnrollment $enrollment) {
+            if (! $enrollment->isDirty('status')) {
+                return;
+            }
+
+            if ($enrollment->status === 'rejected') {
+                if (! $enrollment->isDirty('rejected_at') || $enrollment->rejected_at === null) {
+                    $enrollment->rejected_at = now();
+                }
+                if (! $enrollment->isDirty('rejection_reason') || $enrollment->rejection_reason === null) {
+                    $enrollment->rejection_reason = self::REJECTION_ADMIN;
+                }
+
+                return;
+            }
+
+            $enrollment->rejected_at = null;
+            $enrollment->rejection_reason = null;
+            $enrollment->rejection_expired_on = null;
+        });
+    }
+
+    public function getRejectionReasonLabelAttribute(): ?string
+    {
+        return match ($this->rejection_reason) {
+            self::REJECTION_CLASS_EXPIRED => 'انتهاء اشتراك الصف',
+            self::REJECTION_STUDENT_EXPIRED => 'انتهاء تاريخ الطالب',
+            self::REJECTION_ADMIN => 'رفض يدوي من الإدارة',
+            self::REJECTION_UNKNOWN => 'سبب غير محدد (سجل قديم)',
+            null => null,
+            default => $this->rejection_reason,
+        };
+    }
 
     /**
      * العلاقة مع الطالب

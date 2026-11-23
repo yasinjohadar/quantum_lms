@@ -20,10 +20,10 @@ class AdminClassSubscriptionInput
         $newEnd = Carbon::parse($request->input('subscription_ends_at'))->endOfDay();
         $data['subscription_ends_at'] = $newEnd;
 
-        if ($class?->subscription_revoked_at) {
-            if (! $class->subscription_ends_at || $newEnd->gt($class->subscription_ends_at)) {
-                $data['subscription_revoked_at'] = null;
-            }
+        // نعيد فتح الصف فقط إذا أصبح التاريخ الجديد في المستقبل؛
+        // إعادة الفتح بتاريخ ما زال في الماضي كانت تسبب رفضاً جماعياً جديداً خلال ساعة
+        if ($class?->subscription_revoked_at && $newEnd->isFuture()) {
+            $data['subscription_revoked_at'] = null;
         }
 
         return $data;

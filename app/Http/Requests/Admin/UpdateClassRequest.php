@@ -45,7 +45,30 @@ class UpdateClassRequest extends FormRequest
             'custom_price_label' => ['nullable', 'string', 'max:100'],
             'features' => ['nullable', 'array', 'max:10'],
             'features.*' => ['nullable', 'string', 'max:255'],
-            'subscription_ends_at' => ['nullable', 'date'],
+            'subscription_ends_at' => [
+                'nullable',
+                'date',
+                // تاريخ في الماضي يجعل مهمة classes:expire-subscriptions ترفض كل طلاب الصف خلال ساعة.
+                // نسمح فقط بإبقاء التاريخ الحالي كما هو (حتى لا يمنع حفظ صف انتهى تاريخه سابقاً).
+                function (string $attribute, mixed $value, \Closure $fail) use ($classId) {
+                    try {
+                        $newDate = \Carbon\Carbon::parse($value)->startOfDay();
+                    } catch (\Throwable) {
+                        return;
+                    }
+
+                    if (! $newDate->lt(today())) {
+                        return;
+                    }
+
+                    $currentEnd = \App\Models\SchoolClass::query()->whereKey($classId)->value('subscription_ends_at');
+                    if ($currentEnd && \Carbon\Carbon::parse($currentEnd)->isSameDay($newDate)) {
+                        return;
+                    }
+
+                    $fail('لا يمكن تعيين تاريخ نهاية اشتراك الصف في الماضي، لأن ذلك يرفض جميع طلاب الصف تلقائياً.');
+                },
+            ],
         ];
     }
 
