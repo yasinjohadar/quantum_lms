@@ -232,6 +232,9 @@
                                                                 <div class="text-muted" dir="ltr" style="text-align: start">
                                                                     {{ $ce->rejected_at ? $ce->rejected_at->format('Y-m-d H:i') : '—' }}
                                                                 </div>
+                                                                <div class="text-muted">
+                                                                    <i class="bi bi-person-badge me-1"></i>بواسطة: {{ $ce->rejected_by_label }}
+                                                                </div>
                                                             </div>
                                                         @endif
                                                     </td>

@@ -578,6 +578,14 @@ Route::middleware(['auth', 'check.user.active', 'admin'])
             ->name('enrollments.class.reject-multiple');
         Route::post('enrollments/class/clean-stale-pending', [EnrollmentController::class, 'cleanStalePendingClassEnrollments'])
             ->name('enrollments.class.clean-stale-pending');
+
+        // الطلاب المرفوضون من الصفوف (السبب، الوقت، من رفض، إعادة الربط)
+        Route::get('enrollments/class-rejected', [\App\Http\Controllers\Admin\RejectedClassEnrollmentController::class, 'index'])
+            ->name('enrollments.class-rejected');
+        Route::post('enrollments/class-rejected/relink-multiple', [\App\Http\Controllers\Admin\RejectedClassEnrollmentController::class, 'relinkMultiple'])
+            ->name('enrollments.class-rejected.relink-multiple');
+        Route::post('enrollments/class-rejected/{classEnrollment}/relink', [\App\Http\Controllers\Admin\RejectedClassEnrollmentController::class, 'relink'])
+            ->name('enrollments.class-rejected.relink');
         Route::post('enrollments/destroy-multiple', [EnrollmentController::class, 'destroyMultiple'])
             ->name('enrollments.destroy-multiple');
         Route::get('enrollments/destroy-multiple', function () {

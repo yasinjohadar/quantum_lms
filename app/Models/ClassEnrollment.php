@@ -20,6 +20,7 @@ class ClassEnrollment extends Model
         'rejected_at',
         'rejection_reason',
         'rejection_expired_on',
+        'rejected_by',
     ];
 
     protected $casts = [
@@ -55,6 +56,12 @@ class ClassEnrollment extends Model
                 if (! $enrollment->isDirty('rejection_reason') || $enrollment->rejection_reason === null) {
                     $enrollment->rejection_reason = self::REJECTION_ADMIN;
                 }
+                // الرفض اليدوي: نسجّل المسؤول الحالي. الرفض التلقائي (مهام الجدولة) يبقى NULL = النظام
+                if ($enrollment->rejection_reason === self::REJECTION_ADMIN && ! $enrollment->isDirty('rejected_by')) {
+                    $enrollment->rejected_by = auth()->id();
+                } elseif ($enrollment->rejection_reason !== self::REJECTION_ADMIN && ! $enrollment->isDirty('rejected_by')) {
+                    $enrollment->rejected_by = null;
+                }
 
                 return;
             }
@@ -62,7 +69,27 @@ class ClassEnrollment extends Model
             $enrollment->rejected_at = null;
             $enrollment->rejection_reason = null;
             $enrollment->rejection_expired_on = null;
+            $enrollment->rejected_by = null;
         });
+    }
+
+    /**
+     * المسؤول الذي رفض الانضمام (NULL = النظام تلقائياً)
+     */
+    public function rejectedBy()
+    {
+        return $this->belongsTo(User::class, 'rejected_by');
+    }
+
+    public function getRejectedByLabelAttribute(): string
+    {
+        if ($this->rejected_by) {
+            return $this->rejectedBy?->name ?? 'مسؤول محذوف';
+        }
+
+        return in_array($this->rejection_reason, [self::REJECTION_CLASS_EXPIRED, self::REJECTION_STUDENT_EXPIRED], true)
+            ? 'النظام (تلقائي)'
+            : 'غير معروف';
     }
 
     public function getRejectionReasonLabelAttribute(): ?string
