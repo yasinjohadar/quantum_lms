@@ -31,9 +31,11 @@
                     <span class="library-stat-mini__label">عنصر مطابق</span>
                 </div>
                 <div class="library-hero__actions">
-                    <a href="{{ route('admin.library.categories.index') }}" class="btn btn-outline-secondary btn-sm">
-                        <i class="bi bi-tags me-1"></i> التصنيفات
-                    </a>
+                    @can('library-category-list')
+                        <a href="{{ route('admin.library.categories.index') }}" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-tags me-1"></i> التصنيفات
+                        </a>
+                    @endcan
                     @can('library-item-create')
                         <a href="{{ route('admin.library.items.create') }}" class="btn btn-primary btn-sm">
                             <i class="bi bi-plus-lg me-1"></i> عنصر جديد

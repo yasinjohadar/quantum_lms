@@ -34,6 +34,7 @@ class LibraryItemController extends Controller
     public function index(Request $request)
     {
         $query = LibraryItem::query()->with(['category', 'subject', 'schoolClass', 'uploader']);
+        $this->applyTeacherScope($query, $request->user());
 
         if ($request->filled('search')) {
             $search = $request->input('search');
@@ -66,10 +67,10 @@ class LibraryItemController extends Controller
         return view('admin.pages.library.items.index', compact('items', 'categories'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $categories = LibraryCategory::active()->ordered()->get();
-        $classes = SchoolClass::active()->ordered()->get();
+        $classes = $this->allowedClassesQuery($request->user())->get();
 
         return view('admin.pages.library.items.create', compact('categories', 'classes'));
     }
@@ -95,26 +96,36 @@ class LibraryItemController extends Controller
         }
     }
 
-    public function show(LibraryItem $item)
+    public function show(Request $request, LibraryItem $item)
     {
+        $this->authorizeItemAccess($request->user(), $item);
         $item->load(['category', 'subject', 'schoolClass', 'uploader']);
 
         return view('admin.pages.library.items.show', compact('item'));
     }
 
-    public function edit(LibraryItem $item)
+    public function edit(Request $request, LibraryItem $item)
     {
+        $user = $request->user();
+        $this->authorizeItemAccess($user, $item);
+
         $categories = LibraryCategory::active()->ordered()->get();
-        $classes = SchoolClass::active()->ordered()->get();
-        $subjects = $item->class_id
-            ? Subject::active()->ordered()->where('class_id', $item->class_id)->get()
-            : Subject::active()->ordered()->get();
+        $classes = $this->allowedClassesQuery($user)->get();
+        $subjectsQuery = Subject::active()->ordered();
+        if ($item->class_id) {
+            $subjectsQuery->where('class_id', $item->class_id);
+        }
+        if ($user->usesTeacherAssignmentScope()) {
+            $subjectsQuery->whereIn('id', $user->getTeacherAllowedSubjectIds());
+        }
+        $subjects = $subjectsQuery->get();
 
         return view('admin.pages.library.items.edit', compact('item', 'categories', 'classes', 'subjects'));
     }
 
     public function update(Request $request, LibraryItem $item)
     {
+        $this->authorizeItemAccess($request->user(), $item);
         $data = $this->validateItem($request, $item->id);
 
         try {
@@ -134,8 +145,9 @@ class LibraryItemController extends Controller
         }
     }
 
-    public function destroy(LibraryItem $item)
+    public function destroy(Request $request, LibraryItem $item)
     {
+        $this->authorizeItemAccess($request->user(), $item);
         try {
             $this->libraryService->deleteItem($item);
 
@@ -152,8 +164,9 @@ class LibraryItemController extends Controller
      * تحميل العنصر من لوحة الإدارة — محكوم بصلاحية library-item-download فقط
      * (عبر middleware المُنشئ)، وليس بتسجيل الطالب في المادة/الصف كما في جهة الطالب.
      */
-    public function download(LibraryItem $item)
+    public function download(Request $request, LibraryItem $item)
     {
+        $this->authorizeItemAccess($request->user(), $item);
         if ($item->external_url) {
             return redirect()->away($item->external_url);
         }
@@ -174,8 +187,18 @@ class LibraryItemController extends Controller
             'class_id' => ['required', 'integer', 'exists:classes,id'],
         ]);
 
-        $subjects = Subject::where('class_id', $request->input('class_id'))
-            ->active()->ordered()->get(['id', 'name']);
+        $user = $request->user();
+        $classId = (int) $request->input('class_id');
+        $subjectsQuery = Subject::where('class_id', $classId)->active()->ordered();
+
+        if ($user->usesTeacherAssignmentScope()) {
+            if (! $user->getTeacherAllowedClassIds()->contains($classId)) {
+                abort(403, 'هذا الصف غير مخصص لك');
+            }
+            $subjectsQuery->whereIn('id', $user->getTeacherAllowedSubjectIds());
+        }
+
+        $subjects = $subjectsQuery->get(['id', 'name']);
 
         return response()->json(['success' => true, 'subjects' => $subjects]);
     }
@@ -194,6 +217,8 @@ class LibraryItemController extends Controller
             'external_url' => ['nullable', 'url', 'max:500'],
             'access_level' => ['required', 'string', 'in:'.implode(',', array_keys(LibraryItem::ACCESS_LEVELS))],
         ]);
+
+        $this->validateScopeOfTarget($request, $data);
 
         $hasExistingFile = $ignoreItemId && LibraryItem::whereKey($ignoreItemId)->whereNotNull('file_path')->exists();
 
@@ -215,5 +240,83 @@ class LibraryItemController extends Controller
         unset($data['file']);
 
         return $data;
+    }
+
+    /**
+     * المعلم (بدون هوية مشرف) يرى ويدير فقط عناصر صفوفه/مواده المخصصة له، أو ما رفعه بنفسه.
+     */
+    private function applyTeacherScope($query, $user): void
+    {
+        if (! $user->usesTeacherAssignmentScope()) {
+            return;
+        }
+
+        $classIds = $user->getTeacherAllowedClassIds();
+        $subjectIds = $user->getTeacherAllowedSubjectIds();
+
+        $query->where(function ($q) use ($user, $classIds, $subjectIds) {
+            $q->where('uploaded_by', $user->id);
+            if ($subjectIds->isNotEmpty()) {
+                $q->orWhereIn('subject_id', $subjectIds);
+            }
+            if ($classIds->isNotEmpty()) {
+                // عناصر الصف العامة (غير المرتبطة بمادة) ضمن صفوف المعلم
+                $q->orWhere(function ($qq) use ($classIds) {
+                    $qq->whereIn('class_id', $classIds)->whereNull('subject_id');
+                });
+            }
+        });
+    }
+
+    private function authorizeItemAccess($user, LibraryItem $item): void
+    {
+        if (! $user->usesTeacherAssignmentScope()) {
+            return;
+        }
+
+        $query = LibraryItem::whereKey($item->id);
+        $this->applyTeacherScope($query, $user);
+
+        if (! $query->exists()) {
+            abort(403, 'لا تملك صلاحية الوصول إلى هذا العنصر');
+        }
+    }
+
+    private function allowedClassesQuery($user)
+    {
+        $query = SchoolClass::active()->ordered();
+        if ($user->usesTeacherAssignmentScope()) {
+            $query->whereIn('id', $user->getTeacherAllowedClassIds());
+        }
+
+        return $query;
+    }
+
+    /**
+     * المادة يجب أن تتبع الصف المختار، والمعلم ملزم باختيار صف من صفوفه (ومادة من مواده إن حدّدها).
+     */
+    private function validateScopeOfTarget(Request $request, array $data): void
+    {
+        $classId = $data['class_id'] ?? null;
+        $subjectId = $data['subject_id'] ?? null;
+
+        if ($subjectId && $classId && ! Subject::whereKey($subjectId)->where('class_id', $classId)->exists()) {
+            throw ValidationException::withMessages(['subject_id' => 'المادة المختارة لا تتبع الصف المحدد.']);
+        }
+
+        $user = $request->user();
+        if (! $user->usesTeacherAssignmentScope()) {
+            return;
+        }
+
+        if (! $classId) {
+            throw ValidationException::withMessages(['class_id' => 'يجب اختيار أحد صفوفك.']);
+        }
+        if (! $user->getTeacherAllowedClassIds()->contains((int) $classId)) {
+            throw ValidationException::withMessages(['class_id' => 'هذا الصف غير مخصص لك.']);
+        }
+        if ($subjectId && ! $user->getTeacherAllowedSubjectIds()->contains((int) $subjectId)) {
+            throw ValidationException::withMessages(['subject_id' => 'هذه المادة غير مخصصة لك.']);
+        }
     }
 }

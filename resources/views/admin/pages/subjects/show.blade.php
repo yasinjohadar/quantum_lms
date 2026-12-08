@@ -3355,5 +3355,6 @@ document.addEventListener('DOMContentLoaded', function() {
     lessonHighlightObserver.observe(document.body, { childList: true, subtree: true });
 })();
 </script>
+@include('admin.pages.subjects.partials.lesson-bulk-status-bar')
 @stop
 

@@ -185,6 +185,7 @@ class RoleSeeder extends Seeder
             'library-item-edit',
             'library-item-delete',
             'library-item-show',
+            'library-item-download',
             'quiz-create',
             'quiz-edit',
             'quiz-delete',

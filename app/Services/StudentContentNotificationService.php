@@ -130,6 +130,63 @@ class StudentContentNotificationService
     }
 
     /**
+     * إشعار مُجمَّع عند إتاحة عدة دروس دفعة واحدة في مادة: إشعار واحد لكل طالب بدل إشعار لكل درس.
+     *
+     * @param  \Illuminate\Support\Collection<int, Lesson>  $lessons  دروس أصبحت مرئية للطلاب في هذه المادة
+     */
+    public function notifyLessonsBecameVisibleBulk(Subject $subject, \Illuminate\Support\Collection $lessons, ?User $actor): void
+    {
+        if ($lessons->isEmpty()) {
+            return;
+        }
+
+        if ($lessons->count() === 1) {
+            $this->notifyIfLessonBecameVisible(null, $lessons->first(), $actor);
+
+            return;
+        }
+
+        try {
+            $students = $subject->students()->wherePivot('status', 'active')->get();
+            if ($students->isEmpty()) {
+                return;
+            }
+
+            $count = $lessons->count();
+            $title = 'دروس جديدة متاحة';
+            $message = "تم إتاحة {$count} دروس جديدة في مادة {$subject->name}.";
+            $actionUrl = route('student.subjects.folders', ['subject' => $subject->id]);
+
+            foreach ($students as $student) {
+                $this->notificationService->sendNotification(
+                    $student,
+                    'student_lesson_available',
+                    $title,
+                    $message,
+                    [
+                        'lesson_ids' => $lessons->pluck('id')->values()->all(),
+                        'lessons_count' => $count,
+                        'subject_id' => $subject->id,
+                        'subject_name' => $subject->name,
+                        'url' => $actionUrl,
+                        'icon' => 'fe fe-play-circle',
+                        'color' => 'primary',
+                    ],
+                    false,
+                    null,
+                    $actionUrl,
+                    true,
+                );
+            }
+        } catch (\Exception $e) {
+            Log::error('Student bulk lesson availability notification failed: '.$e->getMessage(), [
+                'subject_id' => $subject->id,
+                'exception' => $e,
+            ]);
+        }
+    }
+
+    /**
      * رابط فتح الاختبار للطالب: صفحة الوحدة داخل المادة.
      *
      * حرج: لا يجوز أن يشير الإشعار إلى student.quizzes.start لأن ذلك المسار

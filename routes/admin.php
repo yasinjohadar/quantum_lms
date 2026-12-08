@@ -151,6 +151,10 @@ Route::middleware(['auth', 'check.user.active', 'admin'])
             ->name('sections.lessons.store');
         Route::post('units/{unit}/lessons/reorder', [LessonController::class, 'reorder'])
             ->name('units.lessons.reorder');
+        Route::post('lessons/bulk-toggle-status', [LessonController::class, 'bulkToggleStatus'])
+            ->name('lessons.bulk-toggle-status');
+        Route::post('lessons/{lesson}/toggle-status', [LessonController::class, 'toggleStatus'])
+            ->name('lessons.toggle-status');
         Route::get('lessons/{lesson}', [LessonController::class, 'show'])
             ->name('lessons.show');
         Route::get('lessons/{lesson}/edit', [LessonController::class, 'edit'])

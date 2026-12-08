@@ -167,12 +167,23 @@
             @endcan
         </div>
     @else
+        @can('lesson-toggle-status')
+        @if($unit->allLessons()->contains(fn ($l) => ! $l->isSyncMirror()))
+        <div class="d-flex justify-content-end mb-1">
+            <label class="lesson-bulk-select-all small text-muted d-inline-flex align-items-center gap-1 mb-0" title="تحديد كل دروس الوحدة للتفعيل/الإخفاء الجماعي">
+                <input type="checkbox" class="form-check-input lesson-bulk-check-all mt-0">
+                <span>تحديد كل دروس الوحدة</span>
+            </label>
+        </div>
+        @endif
+        @endcan
         <div class="list-group list-group-flush" data-sortable="lessons" data-unit-id="{{ $unit->id }}" data-reorder-url="{{ route('admin.units.lessons.reorder', $unit) }}">
             @foreach($unit->allLessons() as $lesson)
             <div class="list-group-item d-flex flex-column px-0 py-2" data-id="{{ $lesson->id }}" data-lesson-id="{{ $lesson->id }}">
                 <div class="d-flex align-items-center justify-content-between gap-2 w-100">
                     <span class="sortable-handle d-flex align-items-center px-2 cursor-grab text-muted me-1" title="اسحب لإعادة الترتيب"><i class="bi bi-grip-vertical"></i></span>
                     <div class="d-flex align-items-center min-w-0 flex-grow-1">
+                        @include('admin.pages.subjects.partials.lesson-bulk-checkbox', ['lesson' => $lesson])
                         <div class="me-3 position-relative flex-shrink-0">
                             @if($lesson->thumbnail)
                                 <img src="{{ media_public_url($lesson->thumbnail) }}" alt="{{ $lesson->title }}" class="rounded" style="width:60px;height:40px;object-fit:cover;">
@@ -200,14 +211,7 @@
                                           ])))) }}"
                                           @endif>نسخة مرتبطة</span>
                                 @endif
-                                @if(!$lesson->is_active)
-                                    <span class="badge bg-secondary-transparent text-secondary ms-1">مخفي</span>
-                                @endif
-                                @if($lesson->review_status === 'pending_review')
-                                    <span class="badge bg-warning text-dark ms-1"><i class="bi bi-clock-history me-1"></i> قيد المراجعة</span>
-                                @elseif($lesson->review_status === 'rejected')
-                                    <span class="badge bg-danger ms-1"><i class="bi bi-x-circle me-1"></i> مرفوض</span>
-                                @endif
+                                @include('admin.pages.subjects.partials.lesson-status-badges', ['lesson' => $lesson])
                             </h6>
                             <div class="d-flex align-items-center gap-2 mt-1">
                                 <span class="badge bg-{{ $lesson->video_type === 'youtube' ? 'danger' : ($lesson->video_type === 'vimeo' ? 'info' : 'primary') }}-transparent text-{{ $lesson->video_type === 'youtube' ? 'danger' : ($lesson->video_type === 'vimeo' ? 'info' : 'primary') }}" style="font-size:0.65rem;">
@@ -304,6 +308,7 @@
                                 <i class="bi bi-diagram-3"></i>
                             </span>
                         @endif
+                        @include('admin.pages.subjects.partials.lesson-toggle-status-button', ['lesson' => $lesson])
                         @can('lesson-edit')
                             @if(!$lesson->isSyncMirror())
                             <button type="button"

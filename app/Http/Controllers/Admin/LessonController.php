@@ -16,7 +16,9 @@ use App\Models\Unit;
 use App\Services\Curriculum\LessonCloneService;
 use App\Services\Curriculum\LessonMoveService;
 use App\Services\VimeoService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Log;
@@ -44,6 +46,7 @@ class LessonController extends Controller
         $this->middleware(['permission:lesson-approve-review'])->only('approveReview');
         $this->middleware(['permission:lesson-reject-review'])->only('rejectReview');
         $this->middleware(['permission:lesson-move'])->only('move');
+        $this->middleware(['permission:lesson-toggle-status'])->only(['toggleStatus', 'bulkToggleStatus']);
     }
 
     public function index(Request $request)
@@ -1240,6 +1243,170 @@ class LessonController extends Controller
     private function wantsJsonResponse(Request $request): bool
     {
         return $request->expectsJson() || $request->ajax();
+    }
+
+    /**
+     * تفعيل/إخفاء درس واحد مباشرة (دون مسار المراجعة) — لمن يملك lesson-toggle-status.
+     */
+    public function toggleStatus(Request $request, Lesson $lesson): JsonResponse
+    {
+        $validated = $request->validate([
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        if ($lesson->isSyncMirror()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'هذه نسخة مرتبطة؛ غيّر حالة الدرس الأصلي وستنعكس عليها تلقائياً.',
+            ], 422);
+        }
+
+        $user = $request->user();
+        $subject = $this->resolveSubjectFromLesson($lesson);
+        $this->assertCanToggleLessonInScope($user, $subject);
+
+        $before = clone $lesson;
+        $this->applyDirectStatus($lesson, (bool) $validated['is_active']);
+
+        $this->dispatchNotificationSafely(function () use ($before, $lesson, $user) {
+            app(StudentContentNotificationService::class)->notifyIfLessonBecameVisible($before, $lesson->fresh(), $user);
+        }, 'student_lesson_visible', $lesson->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => $lesson->is_active ? 'تم تفعيل الدرس' : 'تم إخفاء الدرس',
+            'lesson' => $this->lessonStatusPayload($lesson),
+        ]);
+    }
+
+    /**
+     * تفعيل/إخفاء مجموعة دروس دفعة واحدة. يتخطى النسخ المرتبطة والدروس خارج نطاق المستخدم.
+     */
+    public function bulkToggleStatus(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'is_active' => ['required', 'boolean'],
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['integer', 'distinct'],
+        ]);
+
+        $user = $request->user();
+        $activate = (bool) $validated['is_active'];
+        $lessons = Lesson::whereIn('id', $validated['ids'])->get();
+        $notifier = app(StudentContentNotificationService::class);
+
+        $updated = collect();
+        $becameVisible = [];
+        $skipped = count($validated['ids']) - $lessons->count();
+
+        DB::transaction(function () use ($lessons, $user, $activate, $notifier, $updated, &$becameVisible, &$skipped) {
+            foreach ($lessons as $lesson) {
+                $subject = $this->resolveSubjectFromLesson($lesson);
+                if ($lesson->isSyncMirror() || ! $this->canToggleLessonInScope($user, $subject)) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $wasVisible = $notifier->lessonVisibleToStudents($lesson);
+                $this->applyDirectStatus($lesson, $activate);
+                $updated->push($lesson);
+
+                if (! $wasVisible && $subject && $notifier->lessonVisibleToStudents($lesson)) {
+                    $becameVisible[$subject->id]['subject'] = $subject;
+                    $becameVisible[$subject->id]['lessons'][] = $lesson;
+                }
+            }
+        });
+
+        foreach ($becameVisible as $subjectId => $group) {
+            $this->dispatchNotificationSafely(function () use ($notifier, $group, $user) {
+                $notifier->notifyLessonsBecameVisibleBulk($group['subject'], collect($group['lessons']), $user);
+            }, 'student_lessons_visible_bulk', (int) $subjectId);
+        }
+
+        if ($updated->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'لم يتم تحديث أي درس ضمن التحديد (نسخ مرتبطة أو خارج صلاحياتك).',
+                'skipped' => $skipped,
+                'lessons' => [],
+            ], 422);
+        }
+
+        $verb = $activate ? 'تفعيل' : 'إخفاء';
+        $message = "تم {$verb} {$updated->count()} درس";
+        if ($skipped > 0) {
+            $message .= " — تم تخطي {$skipped} (نسخ مرتبطة أو خارج صلاحياتك)";
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $message,
+            'skipped' => $skipped,
+            'lessons' => $updated->map(fn (Lesson $lesson) => $this->lessonStatusPayload($lesson))->values(),
+        ]);
+    }
+
+    /**
+     * نفس منطق النشر المباشر في update() لأدمن المنصة: التفعيل يعني الاعتماد، والإخفاء يعيده مسودة.
+     * يمر عبر $lesson->update() لتنعكس الحالة على النسخ المرتبطة (CurriculumEntitySyncObserver).
+     */
+    private function applyDirectStatus(Lesson $lesson, bool $activate): void
+    {
+        $data = ['is_active' => $activate];
+        if ($activate && $lesson->review_status !== Lesson::REVIEW_STATUS_APPROVED) {
+            $data['review_status'] = Lesson::REVIEW_STATUS_APPROVED;
+        } elseif (! $activate) {
+            $data['review_status'] = Lesson::REVIEW_STATUS_DRAFT;
+        }
+
+        $lesson->update($data);
+        $lesson->refresh();
+    }
+
+    private function lessonStatusPayload(Lesson $lesson): array
+    {
+        return [
+            'id' => $lesson->id,
+            'is_active' => (bool) $lesson->is_active,
+            'review_status' => $lesson->review_status,
+        ];
+    }
+
+    /**
+     * المعلم: مواده/صفوفه المخصصة. المشرف: مواده/صفوفه كمشرف. أدمن المنصة: الكل.
+     */
+    private function canToggleLessonInScope($user, ?Subject $subject): bool
+    {
+        if ($user->isPlatformAdmin()) {
+            return true;
+        }
+
+        $teacherScoped = $user->usesTeacherAssignmentScope();
+        $supervisorScoped = $user->usesSupervisorAssignmentScope();
+
+        if (! $subject) {
+            return ! $teacherScoped && ! $supervisorScoped;
+        }
+
+        if ($teacherScoped) {
+            return $user->isAssignedToSubject($subject->id) || $user->isAssignedToClass($subject->class_id);
+        }
+
+        if ($supervisorScoped) {
+            return $user->isAssignedToSubjectAsSupervisor($subject->id)
+                || $user->isAssignedToClassAsSupervisor($subject->class_id);
+        }
+
+        return true;
+    }
+
+    private function assertCanToggleLessonInScope($user, ?Subject $subject): void
+    {
+        if (! $this->canToggleLessonInScope($user, $subject)) {
+            abort(403, 'غير مصرح لك بتغيير حالة هذا الدرس');
+        }
     }
 
     private function dispatchNotificationSafely(callable $callback, string $context, int $lessonId): void

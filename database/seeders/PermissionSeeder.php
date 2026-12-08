@@ -113,18 +113,19 @@ class PermissionSeeder extends Seeder
             ['name' => 'lesson-attachment-delete', 'description' => 'حذف مرفق الدرس'],
 
             // صلاحيات إدارة تصنيفات المكتبة
-            ['name' => 'library-category-list', 'description' => 'عرض قائمة تصنيفات المكتبة'],
-            ['name' => 'library-category-create', 'description' => 'إنشاء تصنيف مكتبة جديد'],
-            ['name' => 'library-category-edit', 'description' => 'تعديل تصنيف المكتبة'],
-            ['name' => 'library-category-delete', 'description' => 'حذف تصنيف المكتبة'],
+            ['name' => 'library-category-list', 'description' => 'المكتبة: عرض تصنيفات المكتبة (إدارة فقط)'],
+            ['name' => 'library-category-create', 'description' => 'المكتبة: إضافة تصنيف جديد للمكتبة'],
+            ['name' => 'library-category-edit', 'description' => 'المكتبة: تعديل تصنيفات المكتبة'],
+            ['name' => 'library-category-delete', 'description' => 'المكتبة: حذف تصنيفات المكتبة'],
 
             // صلاحيات إدارة عناصر المكتبة
-            ['name' => 'library-item-list', 'description' => 'عرض قائمة عناصر المكتبة'],
-            ['name' => 'library-item-create', 'description' => 'إنشاء عنصر مكتبة جديد'],
-            ['name' => 'library-item-edit', 'description' => 'تعديل عنصر المكتبة'],
-            ['name' => 'library-item-delete', 'description' => 'حذف عنصر المكتبة'],
-            ['name' => 'library-item-show', 'description' => 'عرض تفاصيل عنصر المكتبة'],
-            ['name' => 'library-item-download', 'description' => 'تحميل عنصر المكتبة (لوحة الإدارة)'],
+            ['name' => 'library-item-list', 'description' => 'المكتبة: عرض ملفات المكتبة (المعلم يرى ملفات صفوفه وموادّه فقط)'],
+            ['name' => 'library-item-create', 'description' => 'المكتبة: رفع ملف أو رابط جديد (المعلم لصفوفه وموادّه فقط)'],
+            ['name' => 'library-item-edit', 'description' => 'المكتبة: تعديل الملفات (المعلم ضمن صفوفه وموادّه فقط)'],
+            ['name' => 'library-item-delete', 'description' => 'المكتبة: حذف الملفات (المعلم ضمن صفوفه وموادّه فقط)'],
+            ['name' => 'library-item-show', 'description' => 'المكتبة: عرض تفاصيل الملف'],
+            ['name' => 'library-item-download', 'description' => 'المكتبة: تحميل الملفات من لوحة الإدارة'],
+            ['name' => 'library-item-get-subjects-by-class', 'description' => 'المكتبة: جلب مواد الصف في نموذج الرفع (غير مستخدمة — تكفي صلاحية عرض الملفات)'],
 
             // صلاحيات إدارة الأسئلة
             ['name' => 'question-list', 'description' => 'عرض قائمة الأسئلة'],

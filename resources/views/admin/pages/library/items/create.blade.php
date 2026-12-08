@@ -130,7 +130,9 @@
                                 <div class="library-form-field">
                                     <label class="form-label">الصف</label>
                                     <select name="class_id" id="libraryItemClass" class="form-select @error('class_id') is-invalid @enderror">
-                                        <option value="">بدون صف محدد</option>
+                                        @unless (auth()->user()->usesTeacherAssignmentScope())
+                                            <option value="">بدون صف محدد</option>
+                                        @endunless
                                         @foreach ($classes as $class)
                                             <option value="{{ $class->id }}" {{ (string) old('class_id') === (string) $class->id ? 'selected' : '' }}>
                                                 {{ $class->name }}

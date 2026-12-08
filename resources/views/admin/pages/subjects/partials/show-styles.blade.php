@@ -517,4 +517,45 @@
     0%, 100% { box-shadow: 0 0 0 0.15rem rgba(var(--bs-success-rgb), 0.35); }
     50% { box-shadow: 0 0 0 0.3rem rgba(var(--bs-success-rgb), 0.15); }
 }
+
+/* التفعيل/الإخفاء الجماعي للدروس */
+.lesson-bulk-bar {
+    position: fixed;
+    bottom: 1.25rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1050;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 0.65rem 1rem;
+    border-radius: 0.75rem;
+    background: var(--bs-primary, #0d6efd);
+    color: #fff;
+    max-width: calc(100vw - 2rem);
+}
+.lesson-bulk-bar[hidden] { display: none; }
+.lesson-bulk-check, .lesson-bulk-check-all { cursor: pointer; width: 1.05rem; height: 1.05rem; }
+.lesson-bulk-select-all { cursor: pointer; user-select: none; }
+.lesson-status-toast {
+    position: fixed;
+    top: 1.25rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1060;
+    padding: 0.6rem 1rem;
+    border-radius: 0.5rem;
+    background: var(--bs-success, #198754);
+    color: #fff;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.25);
+    font-size: 0.875rem;
+}
+.lesson-status-switch { display: inline-flex; align-items: center; padding-inline-start: 2.5em; min-height: auto; }
+.lesson-status-switch .form-check-input { cursor: pointer; width: 2.25em; height: 1.2em; margin-top: 0; }
+.lesson-status-switch .form-check-input:checked { background-color: var(--bs-success, #198754); border-color: var(--bs-success, #198754); }
+.lesson-status-switch .form-check-input:disabled { opacity: 0.6; cursor: wait; }
+.lesson-status-toast.is-error { background: var(--bs-danger, #dc3545); }
+.lesson-status-toast[hidden] { display: none; }
 </style>

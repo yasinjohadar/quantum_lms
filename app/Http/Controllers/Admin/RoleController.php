@@ -87,6 +87,8 @@ class RoleController extends Controller
             'إدارة السنوات الدراسية' => ['academic-year-'],
             'إدارة الأسابيع الدراسية' => ['academic-week-'],
             'لوحة التحليلات' => ['analytics-dashboard-'],
+            'عناصر المكتبة (الملفات والروابط)' => ['library-item-'],
+            'تصنيفات المكتبة' => ['library-category-'],
         ];
 
         $categorized = [];
@@ -152,6 +154,7 @@ class RoleController extends Controller
     {
         return [
             'academic' => 'المحتوى الأكاديمي والتسجيل',
+            'library' => 'المكتبة',
             'library_reports' => 'التقارير والتحليلات',
             'users_security' => 'المستخدمون والأدوار والأمان',
             'communication' => 'التواصل',
@@ -192,6 +195,8 @@ class RoleController extends Controller
             'إدارة تقدم المعلمين' => 'academic',
             'إدارة السنوات الدراسية' => 'academic',
             'إدارة الأسابيع الدراسية' => 'academic',
+            'عناصر المكتبة (الملفات والروابط)' => 'library',
+            'تصنيفات المكتبة' => 'library',
             'التقارير والإحصائيات' => 'library_reports',
             'لوحة التحليلات' => 'library_reports',
             'إدارة المستخدمين' => 'users_security',
