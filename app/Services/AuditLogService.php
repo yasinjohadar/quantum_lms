@@ -49,23 +49,23 @@ class AuditLogService
         ?\DateTimeInterface $occurredAt = null,
         array $context = []
     ): AuditLog {
-        $label = $model->title ?? $model->name ?? ('#' . $model->getKey());
+        $label = (string) ($model->title ?? $model->name ?? ('#' . $model->getKey()));
 
         return AuditLog::create([
             'user_id' => $user?->id,
-            'causer_role' => $user?->getRoleNames()->first(),
-            'event_type' => "{$subjectKey}.{$event}",
-            'action' => $this->buildActionLabel($event, $subjectKey, $label),
+            'causer_role' => $this->fit($user?->getRoleNames()->first()),
+            'event_type' => $this->fit("{$subjectKey}.{$event}"),
+            'action' => $this->fit($this->buildActionLabel($event, $subjectKey, $label)),
             'ip_address' => request()?->ip(),
             'user_agent' => request()?->userAgent(),
-            'url' => request()?->fullUrl(),
-            'subject_type' => $subjectKey,
+            'url' => $this->fit(request()?->fullUrl()),
+            'subject_type' => $this->fit($subjectKey),
             'subject_id' => $model->getKey(),
-            'subject_label' => $label,
+            'subject_label' => $this->fit($label),
             'class_id' => $context['class_id'] ?? null,
-            'class_name' => $context['class_name'] ?? null,
+            'class_name' => $this->fit($context['class_name'] ?? null),
             'curriculum_subject_id' => $context['curriculum_subject_id'] ?? null,
-            'curriculum_subject_name' => $context['curriculum_subject_name'] ?? null,
+            'curriculum_subject_name' => $this->fit($context['curriculum_subject_name'] ?? null),
             'old_values' => $old ? $this->truncateValues($old) : null,
             'new_values' => $new ? $this->truncateValues($new) : null,
             'occurred_at' => $occurredAt ?? now(),
@@ -77,7 +77,21 @@ class AuditLogService
         $eventLabel = self::EVENT_LABELS[$event] ?? $event;
         $subjectLabel = self::SUBJECT_LABELS[$subjectKey] ?? $subjectKey;
 
-        return "{$eventLabel} {$subjectLabel}: {$label}";
+        // عنوان السؤال قد يكون نص السؤال كاملاً (آيات/فقرات طويلة)، فنقصّه هنا ليبقى سطراً مقروءاً.
+        return "{$eventLabel} {$subjectLabel}: " . Str::limit(str_replace(["\r", "\n"], ' ', $label), 150);
+    }
+
+    /**
+     * أعمدة audit_logs النصية من نوع VARCHAR(255)؛ القيم الأطول تُسقط عملية الحفظ كاملة
+     * (SQLSTATE 22001) وتُفشل العملية الأصلية (مثل استيراد الأسئلة)، لذا نقصّها قبل الحفظ.
+     */
+    private function fit(?string $value, int $max = 255): ?string
+    {
+        if ($value === null || mb_strlen($value) <= $max) {
+            return $value;
+        }
+
+        return mb_substr($value, 0, $max - 1) . '…';
     }
 
     /**
@@ -99,11 +113,11 @@ class AuditLogService
 
         return AuditLog::create([
             'user_id' => $user?->id,
-            'event_type' => $eventType,
-            'action' => $action,
+            'event_type' => $this->fit($eventType),
+            'action' => $this->fit($action),
             'ip_address' => $request?->ip(),
             'user_agent' => $request?->userAgent(),
-            'url' => $request?->fullUrl(),
+            'url' => $this->fit($request?->fullUrl()),
             'metadata' => $metadata,
             'occurred_at' => now(),
         ]);
